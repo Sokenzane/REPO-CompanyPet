@@ -1,0 +1,63 @@
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+using UnityEngine;
+
+namespace CompanyPet
+{
+    internal enum Cue { Step, Pant, Whine, Happy, Bark, Yelp, Crunch, Snap, Dig, Latch, Cash, Refuse, Whistle, Down }
+
+    /// <summary>
+    /// Metal, paper and coins are CC0 recordings, mixed by tools/sound/make.py. The voice of the dog and the whistle
+    /// are computed by the same script: short, round and quiet.
+    /// </summary>
+    internal static class Sfx
+    {
+        internal const int Count = 14;
+        static readonly AudioClip[] clips = new AudioClip[Count];
+        static readonly AudioSource[] voices = new AudioSource[8];
+        static readonly float[] gains = { .22f, .3f, .35f, .5f, .5f, .6f, .6f, .5f, .5f, .5f, .55f, .35f, .45f, .6f };
+        static int next;
+
+        static AudioClip Clip(Cue cue)
+        {
+            int id = (int)cue;
+            if (clips[id]) return clips[id];
+            using (var r = new BinaryReader(new GZipStream(Model.Stream("sound_" + cue.ToString().ToLowerInvariant() + ".bin.gz"), CompressionMode.Decompress)))
+            {
+                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "BMS1") throw new InvalidDataException("sound " + cue);
+                int rate = r.ReadInt32();
+                var s = new float[r.ReadInt32()];
+                short v = 0;
+                for (int i = 0; i < s.Length; i++) s[i] = (v = unchecked((short)(v + r.ReadInt16()))) / 32768f;
+                var clip = AudioClip.Create("CompanyPet." + cue, s.Length, 1, rate, false);
+                clip.SetData(s, 0);
+                clip.hideFlags = HideFlags.HideAndDontSave;
+                return clips[id] = clip;
+            }
+        }
+
+        internal static void Play(Cue cue, Vector3 at, float gain = 1)
+        {
+            if (ModConfig.Volume.Value <= 0 || (int)cue >= Count) return;
+            int i = next++ % voices.Length;
+            if (!voices[i])
+            {
+                var s = new GameObject("Company Pet sound") { hideFlags = HideFlags.DontSave }.AddComponent<AudioSource>();
+                s.playOnAwake = false;
+                s.dopplerLevel = 0;
+                s.spatialBlend = 1;
+                s.rolloffMode = AudioRolloffMode.Linear;
+                s.minDistance = 1.5f;
+                voices[i] = s;
+            }
+            var voice = voices[i];
+            voice.transform.position = at;
+            voice.maxDistance = cue == Cue.Yelp || cue == Cue.Whistle || cue == Cue.Down ? 32 : cue == Cue.Bark ? 22 : 13;
+            voice.volume = gains[(int)cue] * gain * ModConfig.Volume.Value;
+            voice.pitch = UnityEngine.Random.Range(.95f, 1.06f);
+            voice.clip = Clip(cue);
+            voice.Play();
+        }
+    }
+}
