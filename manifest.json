@@ -1,8 +1,8 @@
 {
   "name": "CompanyPet",
-  "version_number": "1.0.0",
+  "version_number": "1.1.0",
   "website_url": "https://github.com/Sokenzane/REPO-CompanyPet",
-  "description": "A robot dog lives in your truck and fetches small loot. Keep it fed: a happy dog digs up extra objects, a starving one bites yours. Everyone needs the mod.",
+  "description": "Adds a robot dog that fetches loot for your crew. Feed it, or it starts biting the merchandise.",
   "dependencies": [
     "BepInEx-BepInExPack-5.4.2100",
     "Zehs-REPOLib-4.5.2"

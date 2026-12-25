@@ -4,21 +4,27 @@ using UnityEngine;
 
 namespace CompanyPet
 {
-    /// <summary>The cage on this computer. In the shop it carries a price sign.</summary>
+    /// <summary>The dog's bed on this computer: cage, kennel or basket. In the shop the cage carries a price sign.</summary>
     internal sealed class CageView
     {
         readonly Transform root, door;
         readonly TextMeshPro sign;
-        float open;
+        internal readonly Nest Nest;
+        float open, grow = 1;
 
-        internal CageView()
+        /// <summary>fresh: it has just replaced another one, and springs up.</summary>
+        internal CageView(Nest nest, bool fresh)
         {
+            Nest = nest;
+            if (fresh) grow = 0;
             root = new GameObject("Company Pet cage") { hideFlags = HideFlags.DontSave, layer = LayerMask.NameToLayer("Default") }.transform;
-            door = Model.Build("props", root, "Cage")["Door"];
+            if (nest.Door) door = Model.Build("props", root, "Cage")["Door"];
+            else Model.Build("beds", root, nest.Bed.ToString());
+            root.localScale = Vector3.one * nest.Scale;
             var box = root.gameObject.AddComponent<BoxCollider>();
-            box.center = new Vector3(0, .29f, 0);
-            box.size = new Vector3(.47f, .58f, .6f);
-            sign = Print(root);
+            box.center = new Vector3(0, nest.Solid / 2, 0) / nest.Scale;
+            box.size = new Vector3(2 * nest.W, nest.Solid, 2 * nest.D) / nest.Scale;
+            if (nest.Door) sign = Print(root);
         }
 
         static TextMeshPro Print(Transform parent)
@@ -45,12 +51,28 @@ namespace CompanyPet
         internal void Draw(PetState s, float dt)
         {
             root.SetPositionAndRotation(s.Cage, s.CageTurn);
+            if (grow < 1)
+            {
+                grow = Mathf.Min(1, grow + dt / .45f);
+                float back = grow - 1; // a little too big, then right
+                root.localScale = Vector3.one * (Nest.Scale * Mathf.Max(.05f, 1 + 2.7f * back * back * back + 1.7f * back * back));
+            }
+            if (!door) return;
             open = Mathf.Lerp(open, s.DoorOpen ? 1 : 0, 1 - Mathf.Exp(-9 * dt));
             door.localRotation = Quaternion.Euler(0, -112 * open, 0);
             string text = !s.Corner ? "" : (!s.Owned ? Lang.T("ADOPT ME", "ADOPTE-MOI") : s.Chip || s.Off ? Lang.T("REPAIR", "RÉPARATION") : Lang.T("NEW DOG", "NOUVEAU CHIEN")) + "\n<color=#5FE38A>$" + s.Price + "K</color>";
             if (sign.text != text) sign.text = text;
         }
 
-        internal void Destroy() { if (root) Object.Destroy(root.gameObject); }
+        /// <summary>Out of the way at once, colliders included. The next Show() replaces it.</summary>
+        internal bool Hidden => !root.gameObject.activeSelf;
+        internal void Hide() => root.gameObject.SetActive(false);
+
+        internal void Destroy()
+        {
+            if (!root) return;
+            root.gameObject.SetActive(false); // its collider goes at once
+            Object.Destroy(root.gameObject);
+        }
     }
 }

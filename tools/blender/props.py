@@ -34,22 +34,11 @@ def text(node, paint, body, size, mat, depth=.8, weight=0):
 
 def bone(node, paint, mat, s=1, t=2):
     bm = bmesh.new()
-    pts = []
-    for sx in (1, -1):
-        for cy, a0 in ((9 * sx, -60 if sx > 0 else 120), ):
-            for i in range(9):
-                a = radians(a0 + 200 * i / 8 - 20)
-                pts.append((sx * 26 + cos(a) * 11, cy + sin(a) * 11))
-            for i in range(9):
-                a = radians(a0 + 200 * i / 8 - 20 + (0))
-        # second knuckle
-            for i in range(9):
-                a = radians((40 if sx > 0 else 220) + 200 * i / 8)
-    pts = []
-    for cx, cy, a0, a1 in ((26, -9, -140, 40), (26, 9, -40, 140), (-26, 9, 40, 220), (-26, -9, 140, 320)):
+    pts = []  # two knuckles at each end of a thin shaft
+    for cx, cy, a0, a1 in ((31, -9, -200, 60), (31, 9, -60, 200), (-31, 9, -20, 240), (-31, -9, 120, 380)):
         for i in range(8):
             a = radians(a0 + (a1 - a0) * i / 7)
-            pts.append((cx + cos(a) * 11, cy + sin(a) * 11))
+            pts.append((cx + cos(a) * 10.5, cy + sin(a) * 10.5))
     lo = [bm.verts.new((x * s, y * s, 0)) for x, y in pts]
     hi = [bm.verts.new((x * s, y * s, t)) for x, y in pts]
     n = len(pts)

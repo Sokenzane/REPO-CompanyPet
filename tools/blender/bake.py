@@ -8,7 +8,7 @@ from math import radians
 from pathlib import Path
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 # paint: sRGB hex, edge-wear amount, grime amount
@@ -20,6 +20,7 @@ PAINT = {
     'gRed': ('d3352a', 0, 0), 'gOrange': ('ee8a2b', 0, 0), 'gYellow': ('f2c94a', 0, 0), 'gGreen': ('4fae5a', 0, 0),
     'wood': ('a9713f', .5, .9), 'woodDark': ('7c4e2c', .5, .9), 'bag': ('d8452f', .15, .5), 'bagDark': ('7f2119', .1, .5),
     'paper': ('f7ead0', .1, .4), 'kibble': ('9a5f2e', .2, .6), 'green': ('3e9b63', .4, .5), 'gold': ('f0c04a', .3, .3),
+    'lamp': ('ffe2a0', 0, 0), 'holo': ('45f0d2', 0, 0),
 }
 
 
@@ -90,7 +91,7 @@ def paint(key, image):
         low = math('MULTIPLY_ADD', sep.outputs[2], -.0085, .85)
         dirt = math('MULTIPLY', low, math('MULTIPLY_ADD', noise.outputs[0], 2.4, -.7))
         col = mix(math('MULTIPLY', dirt, .62 * grime), col, lin('4a3a2c'))
-    if key not in ('eye', 'pupil', 'bulb') and not key.startswith('g') or key in ('green', 'gold'):
+    if key not in ('eye', 'pupil', 'bulb', 'lamp', 'holo') and not key.startswith('g') or key in ('green', 'gold'):
         ao = N('ShaderNodeAmbientOcclusion')
         ao.samples = 8
         ao.inputs['Distance'].default_value = 60
@@ -114,10 +115,11 @@ def main(name, size, samples):
     parts = mod.build()
     image = bpy.data.images.new('atlas', size, size, alpha=False)
     mats, names = {}, list(mod.NODES)
-    objs = []
+    objs, aside = [], getattr(mod, 'ASIDE', {})
     for node, key, me in parts:
         if key not in mats:
             mats[key] = paint(key, image)
+        me.transform(Matrix.Translation(aside.get(node, (0, 0, 0))))
         me.materials.clear()
         me.materials.append(mats[key])
         me.polygons.foreach_set('material_index', [0] * len(me.polygons))
@@ -166,7 +168,7 @@ def main(name, size, samples):
                 continue
             ids = []
             for l in p.loop_indices:
-                v = (me.vertices[me.loops[l].vertex_index].co - Vector(pivot)) * .001
+                v = (me.vertices[me.loops[l].vertex_index].co - Vector(aside.get(n, (0, 0, 0))) - Vector(pivot)) * .001
                 nn = me.corner_normals[l].vector
                 d = struct.pack('<8f', v.x, v.z, v.y, nn.x, nn.z, nn.y, uv[l, 0], uv[l, 1])
                 if d not in look:

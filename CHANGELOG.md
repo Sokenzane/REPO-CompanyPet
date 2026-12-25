@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 - 2026-12-25
+
+- Three ages. A new dog is a baby on training wheels, then a young dog, then an adult with armour, saddlebags and a head lamp. After enough well-fed levels it can grow.
+- The crew decides when it grows. An upgrade kit with a glowing arrow appears at the back of the truck, and a player holds E on it. Leave it alone to keep a baby for the whole run.
+- Each age has its own bed: a small cage under the counter, a kennel, a basket woven from old cables.
+- Each age has its own food bar, health, range and size of objects. Shops sell one more bag of kibble for an adult.
+- The baby stays near its player and lays what it finds at their feet.
+- The whistle has three orders: follow, work, back to the truck.
+- New reactions to monsters: the baby hides behind you, the young dog growls before it runs, a fed adult bites and stuns for 3 seconds (setting `AdultBites`).
+- With Bouncy Castle installed, a badly fed dog may bite the castle and puncture it.
+- New settings for growth, the baby's range and the bite. The setting `Ages` brings the 1.0 dog back.
+- Dogs from 1.0 saves are young dogs. Everyone in the lobby needs 1.1.0.
+
 ## 1.0.0 - 2026-12-24
 
 - First version: a robot dog to adopt in the shop. It fetches small objects, gets hungry, digs when happy, bites when starving and runs from monsters.

@@ -19,9 +19,11 @@ namespace CompanyPet
         /// <summary>There is a dog here that kibble is good for, switched off or not.</summary>
         public static bool CanEat => HasPet || (IsOff && State.Shown);
         /// <summary>0 to 100, -1 without a dog.</summary>
-        public static int Food => HasPet ? State.Food : -1;
+        public static int Food => HasPet ? State.Percent : -1;
         /// <summary>0 starving, 1 hungry, 2 fine, 3 very happy, -1 without a dog.</summary>
         public static int Mood => HasPet ? (int)State.Mood : -1;
+        /// <summary>0 baby, 1 young, 2 adult, -1 without a dog.</summary>
+        public static int Age => IsOwned ? (int)State.Age : -1;
         /// <summary>Objects brought back and dug up in this level.</summary>
         public static int Fetched => State?.Fetched ?? 0;
         public static int Dug => State?.Dug ?? 0;

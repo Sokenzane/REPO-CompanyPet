@@ -8,8 +8,8 @@ using Random = UnityEngine.Random;
 
 namespace CompanyPet
 {
-    internal enum Ask { Pet, Carry, PutDown, Door, Whistle, Buy }
-    internal enum Note { None, Recalled, Working, Fled, Broken, Dug, Bit, Adopted, Repaired, NoMoney, ChipSafe, Full, Fed, Refused, Missing, Empty, Off, Lost, Woken }
+    internal enum Ask { Pet, Carry, PutDown, Door, Whistle, Buy, Grow }
+    internal enum Note { None, Recalled, Working, Fled, Broken, Dug, Bit, Adopted, Repaired, NoMoney, ChipSafe, Full, Fed, Refused, Missing, Empty, Off, Lost, Woken, Following, Cowers, Growls, Nipped, Grown, Popped, Ready }
 
     /// <summary>Runs on every computer. The host's copy thinks for the dog (Brain.cs), the others draw what they receive.</summary>
     internal sealed partial class Manager : MonoBehaviour, IOnEventCallback
@@ -26,9 +26,10 @@ namespace CompanyPet
         internal PetState S = new PetState();
         PetView view;
         CageView cage;
+        KitView kit;
         RoundDirector session;
         bool listening, dirty, enabledHere;
-        float setAt, syncAt, moveAt, logAt, tellAt;
+        float setAt, syncAt, moveAt, logAt, tellAt, kitAt;
         int hunger;
         bool reminded;
         int attempts;
@@ -48,11 +49,11 @@ namespace CompanyPet
         {
             view?.Destroy();
             view = null;
-            cage?.Destroy();
-            cage = null;
+            TakeCage();
+            TakeKit();
             S = new PetState();
             attempts = 0;
-            tellAt = 0;
+            tellAt = kitAt = 0;
             hunger = 0;
             reminded = false;
             dirty = false;
@@ -106,6 +107,7 @@ namespace CompanyPet
             {
                 Think(dt);
                 Warn();
+                Offer();
                 target = S.Pos;
                 targetYaw = S.Yaw;
                 if (SemiFunc.IsMultiplayer() && Time.time >= moveAt && S.Shown)
@@ -123,10 +125,14 @@ namespace CompanyPet
         {
             if (S.HasCage)
             {
-                cage ??= new CageView();
+                bool fresh = cage != null && (cage.Nest != S.Nest || cage.Hidden);
+                if (fresh) TakeCage();
+                cage ??= new CageView(S.Nest, fresh);
                 cage.Draw(S, dt);
             }
-            else if (cage != null) { cage.Destroy(); cage = null; }
+            else TakeCage();
+            if (S.HasKit) (kit ??= new KitView(S)).Draw();
+            else TakeKit();
 
             if (!S.Shown)
             {
@@ -134,15 +140,33 @@ namespace CompanyPet
                 view = null;
                 return;
             }
-            view ??= new PetView();
+            if (view != null && view.Age != S.Age)
+            {
+                var from = Shape.Of(view.Age);
+                view.Destroy();
+                view = new PetView(S.Age, from.Size / S.Shape.Size);
+            }
+            view ??= new PetView(S.Age);
             var at = target;
             float yaw = targetYaw;
-            if (S.Carrier != 0 && CarryPlace(Avatar(S.Carrier), out var arms, out float turn)) { at = arms; yaw = turn; }
+            if (S.Carrier != 0 && CarryPlace(Avatar(S.Carrier), S.Shape.Size, out var arms, out float turn)) { at = arms; yaw = turn; }
             view.Draw(S, at, yaw, dt, S.Held != 0);
         }
 
+        void TakeCage()
+        {
+            cage?.Destroy();
+            cage = null;
+        }
+
+        void TakeKit()
+        {
+            kit?.Destroy();
+            kit = null;
+        }
+
         /// <summary>In front of the player who carries it, face to face.</summary>
-        static bool CarryPlace(PlayerAvatar player, out Vector3 at, out float yaw)
+        static bool CarryPlace(PlayerAvatar player, float size, out Vector3 at, out float yaw)
         {
             at = default;
             yaw = 0;
@@ -151,7 +175,7 @@ namespace CompanyPet
             var flat = Vector3.ProjectOnPlane(eye.forward, Vector3.up);
             if (flat.sqrMagnitude < .01f) flat = Vector3.ProjectOnPlane(eye.up, Vector3.up);
             flat.Normalize();
-            at = eye.position + flat * .82f + Vector3.down * .62f;
+            at = eye.position + flat * (.44f + .38f * size) + Vector3.down * (.3f + .32f * size);
             yaw = Quaternion.LookRotation(-flat).eulerAngles.y + 24;
             return true;
         }
@@ -166,7 +190,7 @@ namespace CompanyPet
         // ---- Network ----
 
         const byte Code = 180;
-        const string Tag = "CompanyPet/1";
+        const string Tag = "CompanyPet/2";
         readonly HashSet<int> answered = new HashSet<int>();
         float rollAt;
         bool rolled;
@@ -225,7 +249,7 @@ namespace CompanyPet
         void Hear(Cue cue, Note text, float gain)
         {
             var at = S.Shown && view != null ? view.Middle : S.HasCage ? S.CageMiddle : target;
-            Sfx.Play(cue, at, gain);
+            Sfx.Play(cue, at, gain, Sfx.Pitch(cue, S.Age));
             if (cue == Cue.Happy) view?.Pet();
             if (cue == Cue.Cash && CurrencyUI.instance) CurrencyUI.instance.FetchCurrency();
             if (text != Note.None) Say(text);
@@ -246,7 +270,7 @@ namespace CompanyPet
                 if (Host)
                 {
                     if (id != S.Id) return;
-                    if (op == 2 && d[3] is int ask && ask >= 0 && ask <= (int)Ask.Buy) Act(ev.Sender, (Ask)ask);
+                    if (op == 2 && d[3] is int ask && ask >= 0 && ask <= (int)Ask.Grow) Act(ev.Sender, (Ask)ask);
                     if (op == 4 && d[3] is string version && answered.Add(ev.Sender))
                         Plugin.Log.LogInfo($"{PhotonNetwork.CurrentRoom.GetPlayer(ev.Sender)?.NickName} sees the dog (Company Pet {version}).");
                     return;
@@ -263,7 +287,7 @@ namespace CompanyPet
                     if (first) Send(ReceiverGroup.MasterClient, true, 4, Plugin.Version);
                 }
                 else if (id != S.Id) return;
-                else if (op == 1 && d.Length == 6 && d[3] is Vector3 pos && d[4] is float yaw && d[5] is int mode && mode >= 0 && mode <= (int)Mode.Off)
+                else if (op == 1 && d.Length == 6 && d[3] is Vector3 pos && d[4] is float yaw && d[5] is int mode && mode >= 0 && mode <= (int)Mode.Charge)
                 {
                     target = S.Pos = pos;
                     targetYaw = S.Yaw = yaw;
@@ -297,7 +321,7 @@ namespace CompanyPet
                     if (S.Carrier == actor) PutDown(player, eye);
                     break;
                 case Ask.Door:
-                    if (S.HasCage && !S.Corner && box < Reach)
+                    if (S.HasCage && S.Nest.Door && !S.Corner && box < Reach)
                     {
                         S.DoorOpen = !S.DoorOpen;
                         dirty = true;
@@ -305,10 +329,13 @@ namespace CompanyPet
                     }
                     break;
                 case Ask.Whistle:
-                    if (S.Works && S.Carrier == 0) Whistle(eye.position);
+                    if (S.Works && S.Carrier == 0) Whistle(actor);
                     break;
                 case Ask.Buy:
                     if (S.Corner && box < Reach) Buy(actor);
+                    break;
+                case Ask.Grow:
+                    if (S.NearKit && Ripe && Vector3.Distance(eye.position, S.KitMiddle) < Reach) { Tell(Cue.Latch); Turn(S.Age + 1); }
                     break;
             }
         }
@@ -329,9 +356,11 @@ namespace CompanyPet
             S.Owned = true;
             S.Broken = S.Chip = S.Off = false;
             hunger = S.Left = 0;
-            S.Food = repair ? Math.Max(50, S.Food) : Rules.Full;
+            if (!repair) { S.Age = FirstAge; S.Growth = 0; }
+            S.Owner = actor;
+            S.Food = repair ? Math.Max(S.Full / 2, S.Food) : S.Full;
             S.Name = Save.NameOf(Save.Get(Save.Name));
-            S.Health = S.MaxHealth = ModConfig.Health.Value;
+            S.Health = S.MaxHealth = Rules.Health(S.Age, ModConfig.Health.Value);
             S.Corner = false;
             S.DoorOpen = true;
             S.Mode = Mode.Idle;
@@ -343,6 +372,9 @@ namespace CompanyPet
             dirty = true;
         }
 
+        /// <summary>A new dog is a baby, unless ages are turned off.</summary>
+        static Age FirstAge => ModConfig.Ages.Value ? Age.Baby : Age.Young;
+
         /// <summary>Writes the dog into the run's save.</summary>
         void Keep()
         {
@@ -350,6 +382,7 @@ namespace CompanyPet
             Save.Set(Save.Broken, S.Broken ? 1 : 0);
             Save.Set(Save.Chip, S.Chip ? 1 : 0);
             Save.Set(Save.Food, S.Food);
+            if (ModConfig.Ages.Value) { Save.Set(Save.Age, (int)S.Age); Save.Set(Save.Growth, S.Growth); }
             Save.Set(Save.Hunger, !S.Owned || S.Broken ? 0 : S.Off ? hunger : S.Food == 0 && !InShop ? Rules.Empty : 0);
         }
 
@@ -361,10 +394,12 @@ namespace CompanyPet
             int starved = owned && !broken ? Rules.Starve(Save.Get(Save.Hunger), !InShop, ModConfig.StarveForGood.Value) : 0;
             bool lost = starved == Rules.Lost, off = starved >= Rules.Off;
             if (lost) owned = false;
+            Save.Grow();
+            var age = !owned || broken && Save.Get(Save.Chip) != 1 ? FirstAge : Save.AgeNow;
             bool corner = InShop && (!owned || broken || off);
             if (corner || (owned && !InShop))
             {
-                bool found = Placement.Find(corner, attempts >= 3, out var at, out float yaw);
+                bool found = Placement.Find(corner, attempts >= 3, Nest.Of(age, InShop), out var at, out float yaw);
                 if (!found && ++attempts < 4) { setAt = Time.time + 1.5f; return; }
                 if (found) { S.HasCage = true; S.Cage = at; S.CageYaw = yaw; }
                 if (!found) Plugin.Log.LogWarning(corner ? "No room for the pet corner in this shop." : "No room for the cage in the truck.");
@@ -381,20 +416,23 @@ namespace CompanyPet
             S.Starved = lost ? 1 : 0;
             S.Name = owned || lost ? Save.NameOf(Save.Get(Save.Name)) : "";
             S.Fetched = S.Dug = 0;
-            S.MaxHealth = S.Health = ModConfig.Health.Value;
-            S.Food = owned ? Save.Get(Save.Food, Rules.Full) : Rules.Full;
+            S.Age = age;
+            S.Growth = owned ? Save.Get(Save.Growth) : 0;
+            S.MaxHealth = S.Health = Rules.Health(age, ModConfig.Health.Value);
+            S.Food = owned ? Rules.Clamp(Save.Get(Save.Food, S.Full), age) : S.Full;
             S.Corner = corner;
             S.DoorOpen = !corner;
-            if (owned && !broken && !off && !InShop) S.Food = Rules.Clamp(S.Food - ModConfig.LevelHunger.Value);
+            if (owned && !broken && !off && !InShop) S.Food = Rules.Clamp(S.Food - Rules.PerLevel(age, ModConfig.LevelHunger.Value), age);
             S.Shown = corner || (owned && !broken);
             if (corner) S.Price = Rules.Price(owned, broken || off, S.Chip || off, ModConfig.AdoptK.Value, ModConfig.RepairK.Value);
             Arrive();
             if (corner && broken) S.Mode = Mode.Broken;
             if (off) S.Mode = Mode.Off;
-            if (off || lost || S.Empty && !InShop) tellAt = Time.time + 6;
+            if (off || lost || Ripe || S.Empty && !InShop) tellAt = Time.time + 6;
             Keep();
+            Save.Set(Save.Out, !InShop && S.Works ? 1 : 0);
             dirty = true;
-            Plugin.Log.LogInfo(corner ? $"Pet corner open, ${S.Price}K." : S.Shown ? $"{S.Name} is here, food {S.Food}." : "No dog this time.");
+            Plugin.Log.LogInfo(corner ? $"Pet corner open, ${S.Price}K." : S.Shown ? $"{S.Name} is here, {S.Age}, food {S.Food}/{S.Full}, {S.Growth} good levels." : "No dog this time.");
             if (off || lost) Plugin.Log.LogInfo(lost ? $"{S.Name} starved for good." : $"{S.Name} is switched off, levels left: {(S.Left > 0 ? S.Left.ToString() : "no limit")}.");
         }
 
@@ -425,16 +463,20 @@ namespace CompanyPet
             if (!Host || !Playing || S.Id == 0) return false;
             if (!S.Owned) Save.Set(Save.Name, Random.Range(0, 1000));
             bool cageHere = S.HasCage;
-            if (!cageHere && !InShop && Placement.Find(false, true, out var at, out float yaw)) { S.HasCage = true; S.Cage = at; S.CageYaw = yaw; }
+            if (!cageHere && !InShop && Placement.Find(false, true, Nest.Of(FirstAge, false), out var at, out float yaw)) { S.HasCage = true; S.Cage = at; S.CageYaw = yaw; }
             S.Owned = S.Shown = S.DoorOpen = true;
-            S.Broken = S.Chip = S.Corner = S.Recalled = S.Off = false;
-            hunger = S.Left = 0;
-            S.Food = Rules.Full;
+            S.Broken = S.Chip = S.Corner = S.Off = false;
+            hunger = S.Left = S.Growth = 0;
+            S.Order = Order.Work;
+            S.Owner = Local;
+            S.Age = FirstAge;
+            S.Food = S.Full;
             S.Carrier = 0;
             S.Name = Save.NameOf(Save.Get(Save.Name));
-            S.Health = S.MaxHealth = ModConfig.Health.Value;
+            S.Health = S.MaxHealth = Rules.Health(S.Age, ModConfig.Health.Value);
             Arrive();
             Keep();
+            Save.Set(Save.Out, InShop ? 0 : 1);
             dirty = true;
             return true;
         }
@@ -445,7 +487,8 @@ namespace CompanyPet
             if (!Placement.Floor(near, 2, out var at)) return false;
             Release(false);
             prey = null;
-            S.InCage = S.Recalled = false;
+            S.InCage = false;
+            S.Order = Order.Work;
             S.Pos = at;
             S.Mode = Mode.Idle;
             Begin(Job.Rest);
@@ -466,13 +509,66 @@ namespace CompanyPet
             return true;
         }
 
+        /// <summary>Another age, here and now. It keeps its stomach as full as it was.</summary>
+        internal bool Turn(Age to)
+        {
+            if (!Host || S.Id == 0 || !S.Works || to == S.Age || to < Age.Baby || to > Age.Adult) return false;
+            Release(false);
+            prey = null;
+            delivered.Clear();
+            S.Food = Rules.Refill(S.Food, S.Age, to);
+            S.Age = to;
+            S.Growth = 0;
+            S.Health = S.MaxHealth = Rules.Health(to, ModConfig.Health.Value);
+            S.KitYaw = -1;
+            if (S.HasCage && !InShop)
+            {
+                cage?.Hide(); // the old bed and the kit are in the way of the new one
+                TakeKit();
+                Physics.SyncTransforms();
+                if (Placement.Find(false, true, S.Nest, out var at, out float yaw)) { S.Cage = at; S.CageYaw = yaw; }
+                S.DoorOpen = true;
+                if (S.InCage) Into();
+            }
+            if (S.Carrier == 0) { SetMode(Mode.Idle); Begin(Job.Rest); }
+            Keep();
+            dirty = true;
+            Tell(Cue.Happy, Note.Grown);
+            Plugin.Log.LogInfo($"{S.Name} is now {to}, food {S.Food}/{S.Full}.");
+            return true;
+        }
+
         internal void Feed(int amount)
         {
             bool had = S.Food > 0;
-            S.Food = Rules.Clamp(S.Food + amount);
+            S.Food = Rules.Clamp(S.Food + amount, S.Age);
             Keep();
             dirty = true;
             if (had && S.Empty && !InShop) Tell(Cue.Whine, Note.Empty);
+        }
+
+        /// <summary>It never grows by itself: once it may, the kit waits in the truck for as long as the crew likes.</summary>
+        bool Ripe => S.Works && ModConfig.Ages.Value && Rules.Ripe(S.Age, S.Growth, ModConfig.ToYoung.Value, ModConfig.ToAdult.Value);
+
+        void Offer()
+        {
+            if (Time.time < kitAt) return;
+            kitAt = Time.time + .5f;
+            bool want = Ripe && !InShop;
+            if (want == S.HasKit) return;
+            if (want) { Placement.Kit(S, out S.Kit, out float yaw); S.KitYaw = Mathf.Repeat(yaw, 360); }
+            else S.KitYaw = -1;
+            dirty = true;
+        }
+
+        /// <summary>Test menu: as if it had been fed well for long enough.</summary>
+        internal bool Ripen()
+        {
+            if (!S.Works || S.Age == Age.Adult || InShop || !ModConfig.Ages.Value) return false;
+            S.Growth = Rules.Needs(S.Age, ModConfig.ToYoung.Value, ModConfig.ToAdult.Value);
+            tellAt = Time.time + 1;
+            Keep();
+            return true;
         }
 
         /// <summary>Hunger the crew has to know about: on arrival, and once more when the level is about to end.</summary>
@@ -484,6 +580,7 @@ namespace CompanyPet
                 if (S.Starved > 0 && !S.Owned) Tell(Cue.Whine, Note.Lost);
                 else if (S.Off) Tell(Cue.Whine, Note.Off);
                 else if (S.Empty) Tell(Cue.Whine, Note.Empty);
+                else if (S.HasKit) Tell(Cue.Happy, Note.Ready);
             }
             if (reminded || InShop || !S.Empty && !S.Off || !RoundDirector.instance.allExtractionPointsCompleted) return;
             reminded = true;
@@ -494,7 +591,7 @@ namespace CompanyPet
         internal bool Starve()
         {
             if (!S.Owned || S.Broken || S.Carrier != 0) return false;
-            if (!S.Off && S.Food > 0) { Feed(-Rules.Full); return true; }
+            if (!S.Off && S.Food > 0) { Feed(-S.Full); return true; }
             Release(false);
             prey = null;
             if (!S.Off)

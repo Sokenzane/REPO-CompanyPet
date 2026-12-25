@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace CompanyPet
 {
-    internal enum Cue { Step, Pant, Whine, Happy, Bark, Yelp, Crunch, Snap, Dig, Latch, Cash, Refuse, Whistle, Down }
+    internal enum Cue { Step, Pant, Whine, Happy, Bark, Yelp, Crunch, Snap, Dig, Latch, Cash, Refuse, Whistle, Down, Growl }
 
     /// <summary>
     /// Metal, paper and coins are CC0 recordings, mixed by tools/sound/make.py. The voice of the dog and the whistle
@@ -13,10 +13,10 @@ namespace CompanyPet
     /// </summary>
     internal static class Sfx
     {
-        internal const int Count = 14;
+        internal const int Count = 15;
         static readonly AudioClip[] clips = new AudioClip[Count];
         static readonly AudioSource[] voices = new AudioSource[8];
-        static readonly float[] gains = { .22f, .3f, .35f, .5f, .5f, .6f, .6f, .5f, .5f, .5f, .55f, .35f, .45f, .6f };
+        static readonly float[] gains = { .22f, .3f, .35f, .5f, .5f, .6f, .6f, .5f, .5f, .5f, .55f, .35f, .45f, .6f, .5f };
         static int next;
 
         static AudioClip Clip(Cue cue)
@@ -37,7 +37,15 @@ namespace CompanyPet
             }
         }
 
-        internal static void Play(Cue cue, Vector3 at, float gain = 1)
+        /// <summary>The smaller the dog, the higher its voice.</summary>
+        internal static float Pitch(Cue cue, Age age)
+        {
+            bool voice = cue == Cue.Pant || cue == Cue.Whine || cue == Cue.Happy || cue == Cue.Bark || cue == Cue.Yelp || cue == Cue.Growl;
+            if (cue == Cue.Step) return age == Age.Baby ? 1.25f : age == Age.Adult ? .75f : 1;
+            return !voice ? 1 : age == Age.Baby ? 1.3f : age == Age.Adult ? .78f : 1;
+        }
+
+        internal static void Play(Cue cue, Vector3 at, float gain = 1, float pitch = 1)
         {
             if (ModConfig.Volume.Value <= 0 || (int)cue >= Count) return;
             int i = next++ % voices.Length;
@@ -53,9 +61,9 @@ namespace CompanyPet
             }
             var voice = voices[i];
             voice.transform.position = at;
-            voice.maxDistance = cue == Cue.Yelp || cue == Cue.Whistle || cue == Cue.Down ? 32 : cue == Cue.Bark ? 22 : 13;
+            voice.maxDistance = cue == Cue.Yelp || cue == Cue.Whistle || cue == Cue.Down ? 32 : cue == Cue.Bark || cue == Cue.Growl ? 22 : 13;
             voice.volume = gains[(int)cue] * gain * ModConfig.Volume.Value;
-            voice.pitch = UnityEngine.Random.Range(.95f, 1.06f);
+            voice.pitch = pitch * UnityEngine.Random.Range(.95f, 1.06f);
             voice.clip = Clip(cue);
             voice.Play();
         }
