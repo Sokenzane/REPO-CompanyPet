@@ -13,9 +13,9 @@ Everyone needs the mod and [REPOLib](https://thunderstore.io/c/repo/p/Zehs/REPOL
 ## How it works
 
 1. Find the cage in the shop and hold **E** to adopt the dog for $10,000. The whole crew shares it.
-2. The baby stays near you and lays tiny objects at your feet. Older dogs work on their own and drop things beside the open extraction point, never inside, or beside the cart.
-3. Buy **kibble**, sold in every shop. Grab a bag, stand near the dog and press **E**.
-4. Press **H** to whistle. Each whistle gives the next order: **follow** you without working, **work**, or go **back to the truck** and wait.
+2. The dog starts each level at your side. Press **H** to whistle, and each whistle gives the next order: **work**, go **back to the truck** and wait, or **follow** you again without working.
+3. At work, a baby stays near you and lays tiny objects at your feet. Older dogs go off on their own and drop things beside the open extraction point, never inside, or beside the cart.
+4. Buy **kibble**, sold in every shop. Grab a bag, stand near the dog and press **E**.
 
 Tap **E** on the dog to pet it, hold **E** to carry it. Carry it to its bed at the back of the truck to put it to sleep there. The baby's cage has a door you can close.
 
@@ -116,7 +116,7 @@ Set `Language` in **1. General** to `Auto`, `English` or `French`. Auto follows 
 <details>
 <summary>Test menu (off by default)</summary>
 
-Enable the test menu and press **ScrollLock**, or open the optional Sokenzane Dev Hub with **F9**. Use ↑ / ↓ and Enter. The host can give the crew a dog, change its age and hunger, make it ready to grow, starve it step by step, make it dig, bite an object or the bouncy castle, flee or break, and spawn kibble or an object its size.
+Enable the test menu and press **ScrollLock**, or use the optional [Sokenzane Mods Dev Menu](https://thunderstore.io/c/repo/p/Sokenzane/Sokenzane_Mods_Dev_Menu/) (**F9**). Use ↑ / ↓ and Enter. The host can give the crew a dog, change its age and hunger, make it ready to grow, starve it step by step, make it dig, bite an object or the bouncy castle, flee or break, and spawn kibble or an object its size.
 
 </details>
 

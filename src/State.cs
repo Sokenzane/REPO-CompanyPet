@@ -14,7 +14,8 @@ namespace CompanyPet
         /// <summary>Levels that counted since the last birthday, and the player it belongs to for now (whistled or fed last, 0 nobody).</summary>
         public int Growth, Owner;
         public Age Age = Age.Young;
-        public Order Order = Order.Work;
+        /// <summary>It starts every level at a player's heels. The whistle changes that.</summary>
+        public Order Order = Order.Follow;
         public string Name = "";
         public Vector3 Pos, Cage, Kit;
         /// <summary>KitYaw is negative when there is no kit.</summary>

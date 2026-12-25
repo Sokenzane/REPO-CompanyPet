@@ -6,14 +6,14 @@ using static CompanyPet.Lang;
 namespace CompanyPet
 {
     /// <summary>Host test menu.</summary>
-    internal sealed class DevMenu : MonoBehaviour
+    internal sealed partial class DevMenu : MonoBehaviour
     {
         internal static DevMenu Instance;
         internal bool IsOpen;
         int choice;
         string result = "";
         const int Count = 16;
-        static readonly Color Accent = new Color(1, .72f, .2f);
+        internal static readonly Color Accent = new Color(1, .72f, .2f);
 
         void Awake() => Instance = this;
 
@@ -110,6 +110,16 @@ namespace CompanyPet
             var s = m.S;
             var rows = new DevPanel.Row[Count];
             for (int i = 0; i < Count; i++) rows[i] = i == 12 ? DevPanel.Row.Choice(Label(i), s.Owned ? AgeName(s.Age) : "-") : i == 2 ? DevPanel.Row.Choice(Label(i), s.Owned ? $"{s.Food}/{s.Full}" : "-") : Label(i);
+            string key = ModConfig.DevMenuKey.Value;
+            DevPanel.Draw("Company Pet", Accent, null, rows, choice, Manager.Host ? null : T("Host only.", "Hôte seulement."), result, Info(),
+                T($"Up/Down: choose   Left/Right: change   Enter: run   {key}: close", $"Haut/Bas : choisir   Gauche/Droite : changer   Entrée : lancer   {key} : fermer"));
+        }
+
+        internal IEnumerable<string> Info()
+        {
+            if (!Manager.InPlace || !PlayerAvatar.instance || !Manager.Instance) return null;
+            var m = Manager.Instance;
+            var s = m.S;
             var info = new List<string>
             {
                 s.Owned ? T($"{s.Name}: {(s.Off ? "switched off" : s.Mood.ToString())}, health {s.Health}/{s.MaxHealth}, chip {(s.Chip ? "safe" : "no")}", $"{s.Name} : {(s.Off ? "éteint" : s.Mood.ToString())}, santé {s.Health}/{s.MaxHealth}, puce {(s.Chip ? "à l'abri" : "non")}") : T("No dog in this run", "Pas de chien dans cette partie"),
@@ -120,9 +130,7 @@ namespace CompanyPet
                 var q = Manager.Quota();
                 info.Add(T($"Loose ${q.loose}   still needed ${q.need}", $"Au sol {q.loose} $   encore nécessaire {q.need} $"));
             }
-            string key = ModConfig.DevMenuKey.Value;
-            DevPanel.Draw("Company Pet", Accent, null, rows, choice, Manager.Host ? null : T("Host only.", "Hôte seulement."), result, info,
-                T($"Up/Down: choose   Left/Right: change   Enter: run   {key}: close", $"Haut/Bas : choisir   Gauche/Droite : changer   Entrée : lancer   {key} : fermer"));
+            return info;
         }
     }
 }

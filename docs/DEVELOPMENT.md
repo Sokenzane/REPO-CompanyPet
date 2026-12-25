@@ -23,7 +23,7 @@ dotnet run --project tests
 - Ages: `Rules.cs` holds each age's bar, shares and body (`Shape`). The hunger, range and health settings are those of a young dog; the others are shares of them, so a config from 1.0 stays valid. `Food` is in units of the bar, `CompanyPetApi.Food` a percentage.
 - Growth: `companyPetOut` is 1 while a level runs. `Save.Grow`, called by the shop's stock and by `SetUp`, reads it once, counts the level in `companyPetGrowth` and clears it. Nothing grows by itself: `Manager.Offer` puts the upgrade kit in the truck (`PetState.Kit`, levels only) while the dog is ripe, `Ask.Grow` checks the player and the dog (5 m) and calls `Turn`.
 - Beds: `Nest.cs` holds the model, size and place of each bed. Places are measured from `TruckSafetySpawnPoint` in the game's truck, the same in every start room. The shop always uses the cage.
-- Orders (`Order`): follow, work, ship. `S.Owner` is the actor number of the player who whistled or fed it last.
+- Orders (`Order`): follow, work, ship. Every level starts with follow (`PetState`). `S.Owner` is the actor number of the player who whistled or fed it last.
 - Monsters: `Rules.Meet` decides, `Threat` applies. The stun is the game's own `StateStunned.Set`. `Difficulty3` enemies are never bitten.
 - `Castle.cs` reaches Bouncy Castle by reflection: `CastleItem.All`, `Available`, `Pressure.State`, `Pressure.Patches`, `Hit(bool, int, bool)` and `ModConfig.Patches`. Keep those names there, or the dog logs a warning and leaves castles alone.
 - Dev menu key: ScrollLock.

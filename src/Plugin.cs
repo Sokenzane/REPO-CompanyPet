@@ -11,7 +11,7 @@ namespace CompanyPet
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "Sokenzane.CompanyPet";
-        public const string Version = "1.1.0";
+        public const string Version = "1.1.1";
         internal static ManualLogSource Log;
 
         void Awake()
@@ -45,7 +45,7 @@ namespace CompanyPet
 
             Enabled = f.Bind("1. General", "Enabled", true, "Turn the dog on. Every player needs the mod; the host's settings count. Takes effect after a game restart.");
             Volume = F("1. General", "Volume", 1f, 0f, 2f, "Volume of the dog's sounds on this computer.");
-            WhistleKey = f.Bind("1. General", "WhistleKey", "H", new ConfigDescription("Whistle. Each time gives the next order: follow me, work, go back to the truck.", new AcceptableValueList<string>(KeyChoices.Whistle)));
+            WhistleKey = f.Bind("1. General", "WhistleKey", "H", new ConfigDescription("Whistle. The dog follows at the start of each level. Each whistle gives the next order: work, go back to the truck, follow me.", new AcceptableValueList<string>(KeyChoices.Whistle)));
             PetName = f.Bind("1. General", "PetName", "", "Name of the next dog you adopt as host. Empty: a random one.");
 
             AdoptK = I("2. Shop", "AdoptPriceK", 10, 0, 100, "Price of a new dog, in thousands.");
