@@ -1,6 +1,6 @@
 {
   "name": "CompanyPet",
-  "version_number": "1.1.0",
+  "version_number": "1.1.1",
   "website_url": "https://github.com/Sokenzane/REPO-CompanyPet",
   "description": "Adds a robot dog that fetches loot for your crew. Feed it, or it starts biting the merchandise.",
   "dependencies": [
