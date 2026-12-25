@@ -2,6 +2,7 @@
 
 Recordings are CC0 (Kenney, OpenGameArt). The barks are a real dog, played faster and through a tin can.
 The pant is made of real breaths and the whistle is a real one, both from recordings/ ("202 More Sound Effects" by OwlishMedia, CC0).
+The growl is a real dog too, two takes joined, also in recordings/ (OpenGameArt, CC0).
 The whine is computed.
 """
 import gzip, os, struct, subprocess, sys, wave
@@ -85,6 +86,7 @@ call = edges(rumble(load('recordings/whistle'), 700)[int(.1 * RATE):int(.66 * RA
 bark = edges(tin(speed(load('opengameart/dog-1'), 1.28)))
 bark2 = edges(tin(speed(load('opengameart/dog-3'), 1.42), 1.8))
 small = edges(tin(speed(load('opengameart/dog-3'), 1.75), 1.5))
+growl, grumble = (tin(speed(edges(rumble(load('recordings/' + n), 70)[int(.03 * RATE):int(.5 * RATE)], .05, .14), k), 3, .35, .4) for n, k in (('growl', .86), ('grumble', .92)))
 click = load('impact-sounds/impactMetal_light_002')
 sounds = {
     'step': put(.12, (0, .8, soft(speed(load('impact-sounds/impactMetal_light_001'), 1.3), 2600)), (0, .5, soft(load('impact-sounds/footstep_concrete_001'), 1800))),
@@ -102,6 +104,7 @@ sounds = {
     'whistle': put(1.25, (0, .8, soft(speed(call, .94), 2600)), (.66, .7, soft(speed(call, .99), 2400))),
     'down': put(1.7, (0, .7, soft(load('impact-sounds/impactMetal_heavy_002'), 2400)), (.18, .5, soft(load('impact-sounds/impactMetal_medium_003'), 2600)), (.3, .45, soft(tone(1.1, [520, 400, 210, 70], [0, 1, .8, .5, 0], .02), 1500)), (.95, .25, soft(click, 3000))),
 }
+sounds['growl'] = put(1.45, (0, .75, soft(grumble, 2400)), (.36, 1, soft(growl, 2600)), (.78, .6, soft(speed(grumble, 1.06), 2200)))
 for name, x in sounds.items():
     x = edges(x / max(1e-6, abs(x).max()) * .85)
     s = np.round(x * 32767).astype(np.int32)

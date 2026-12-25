@@ -12,15 +12,47 @@ static class Program
     {
         if (args.Length > 1 && args[0] == "film") { Film(args); return 0; }
 
-        // Moods.
-        for (int f = -20; f <= 130; f++)
+        // Moods and bars.
+        foreach (Age age in Enum.GetValues(typeof(Age)))
+            for (int f = -20; f <= 190; f++)
+            {
+                int c = Rules.Clamp(f, age), p = Rules.Percent(c, age);
+                Is(c >= 0 && c <= Rules.Full(age), "clamp " + f);
+                Is(p >= 0 && p <= 100 && (p == 0) == (c == 0) && (p == 100) == (c == Rules.Full(age)), $"percent {age} {f}");
+                var m = Rules.MoodOf(p);
+                Is(m == (p >= 80 ? Mood.Happy : p >= 40 ? Mood.Fine : p >= 15 ? Mood.Hungry : Mood.Starving), "mood " + f);
+                Is(Rules.Speed(m) > 0, "speed");
+                foreach (Age to in Enum.GetValues(typeof(Age)))
+                    Is(Math.Abs(Rules.Percent(Rules.Refill(c, age, to), to) - p) <= 2 && (Rules.Refill(c, age, to) == 0) == (c == 0), $"refill {age} {to} {c}");
+            }
+
+        // The plan's table, from the settings' own values.
+        Is(Rules.PerLevel(Age.Baby, 15) == 10 && Rules.PerLevel(Age.Young, 15) == 15 && Rules.PerLevel(Age.Adult, 15) == 25, "food per level");
+        Is(Rules.PerObject(Age.Baby, 5) == 3 && Rules.PerObject(Age.Young, 5) == 5 && Rules.PerObject(Age.Adult, 5) == 6, "food per object");
+        Is(Rules.Health(Age.Baby, 60) == 40 && Rules.Health(Age.Young, 60) == 60 && Rules.Health(Age.Adult, 60) == 120, "health");
+        Is(Rules.Range(Age.Baby, 45, 8) == 8 && Rules.Range(Age.Young, 45, 8) == 45 && Math.Abs(Rules.Range(Age.Adult, 45, 8) - 60) < .01, "range");
+
+        // Growing: two levels, then three, then never again.
+        Is(!Rules.Ripe(Age.Baby, 1, 2, 3) && Rules.Ripe(Age.Baby, 2, 2, 3) && !Rules.Ripe(Age.Young, 2, 2, 3) && Rules.Ripe(Age.Young, 3, 2, 3) && !Rules.Ripe(Age.Adult, 99, 2, 3), "birthdays");
+        Is(Rules.Next(Order.Follow) == Order.Work && Rules.Next(Order.Work) == Order.Ship && Rules.Next(Order.Ship) == Order.Follow, "whistle");
+
+        // The bouncy castle.
+        for (int roll = 0; roll < 100; roll++)
         {
-            int c = Rules.Clamp(f);
-            Is(c >= 0 && c <= 100, "clamp " + f);
-            var m = Rules.MoodOf(c);
-            Is(m == (c >= 80 ? Mood.Happy : c >= 40 ? Mood.Fine : c >= 15 ? Mood.Hungry : Mood.Starving), "mood " + f);
-            Is(Rules.Speed(m) > 0, "speed");
+            Is(!Rules.Chews(Mood.Happy, 50, roll) && !Rules.Chews(Mood.Fine, 50, roll), "a fed dog leaves the castle alone");
+            Is(!Rules.Chews(Mood.Starving, 0, roll), "setting at 0");
+            Is(Rules.Chews(Mood.Hungry, 15, roll) == roll < 15 && Rules.Chews(Mood.Starving, 15, roll) == roll < 30, "castle odds");
         }
+
+        // Monsters.
+        foreach (Mood m in Enum.GetValues(typeof(Mood)))
+            for (float d = 0; d < 9; d += .5f)
+                foreach (bool bite in new[] { false, true })
+                {
+                    Is(Rules.Meet(Age.Baby, m, d, bite) == Rules.Nerve.Cower, "a baby hides");
+                    Is(Rules.Meet(Age.Young, m, d, bite) == (m == Mood.Starving || d < 4.5f ? Rules.Nerve.Flee : Rules.Nerve.Growl), "a young dog growls, then runs");
+                    Is((Rules.Meet(Age.Adult, m, d, bite) == Rules.Nerve.Charge) == (bite && m >= Mood.Fine), "an adult bites when fed and ready");
+                }
         Is(!Rules.Willing(Mood.Starving, 0), "a starving dog does not work");
         Is(Rules.Willing(Mood.Hungry, 10) && !Rules.Willing(Mood.Hungry, 90), "a hungry dog refuses at times");
 
@@ -59,31 +91,33 @@ static class Program
         Is(Rules.Starve(h, false, true) == Rules.Lost, "gone for good");
         h = Rules.Empty;
         for (int i = 0; i < 3000; i++) { h = Rules.Starve(h, i % 2 == 1, false); Is(h >= Rules.Off && h <= 1000, "it waits when the setting is off"); }
-        Is(Rules.MoodOf(Rules.Woken(40)) == Mood.Hungry && Rules.Woken(5) == 5 && Rules.Woken(100) == 25, "woken but hungry");
+        foreach (Age age in Enum.GetValues(typeof(Age))) Is(Rules.MoodOf(Rules.Percent(Rules.Woken(40, age), age)) == Mood.Hungry, "woken but hungry");
+        Is(Rules.Woken(5, Age.Young) == 5 && Rules.Woken(100, Age.Young) == 25, "woken");
         Is(Rules.Speed(0) < Rules.Speed(1) && Rules.Speed(90) == Rules.Speed(Mood.Happy), "crawl");
 
         // Every pose stays finite and the paws neither sink nor float while standing.
+        foreach (float legs in new[] { Shape.Of(Age.Baby).Legs, 1, Shape.Of(Age.Adult).Legs })
         foreach (Mode mode in Enum.GetValues(typeof(Mode)))
             foreach (Mood mood in Enum.GetValues(typeof(Mood)))
             {
-                var a = new PetAnimator { Mode = mode, Mood = mood, Speed = 2 };
+                var a = new PetAnimator { Mode = mode, Mood = mood, Speed = 2, Legs = legs };
                 for (int i = 0; i < 900; i++)
                 {
                     if (i == 450) a.Pet();
                     a.Step(i % 50 == 0 ? .25f : 1 / 60f);
-                    if (i > 400 && (mode == Mode.Walk || mode == Mode.Flee || mode == Mode.Dig)) Is(Lowest(a) > -.012, $"sunk paw {mode} {mood} {Lowest(a):0.000}");
+                    if (i > 400 && (mode == Mode.Walk || mode == Mode.Flee || mode == Mode.Charge || mode == Mode.Growl || mode == Mode.Dig)) Is(Lowest(a) > -.012, $"sunk paw {legs} {mode} {mood} {Lowest(a):0.000}");
                     foreach (var j in a.Joints)
                         if (float.IsNaN(j.X + j.Y + j.Z + j.Py) || Math.Abs(j.X) > 260 || Math.Abs(j.Z) > 120) { Is(false, $"pose {mode} {mood}"); i = 9999; break; }
                 }
                 Is(true, "pose");
-                if (mode != Mode.Idle && mode != Mode.Sit && mode != Mode.Eat && mode != Mode.Hide && mode != Mode.Off) continue;
+                if (mode != Mode.Idle && mode != Mode.Sit && mode != Mode.Eat && mode != Mode.Hide && mode != Mode.Off && mode != Mode.Growl) continue;
                 for (int leg = 0; leg < 4; leg++)
                 {
                     double p = a.Joints[0].X * Math.PI / 180, z = leg % 2 == 0 ? .092 : -.088;
                     int l = (int)Part.LegFL + leg * 2;
                     double thigh = p + a.Joints[l].X * Math.PI / 180, shin = thigh + a.Joints[l + 1].X * Math.PI / 180;
-                    double low = .205 + a.Joints[0].Py - .029 * Math.Cos(p) - z * Math.Sin(p) - .076 * Math.Cos(thigh) - .1 * Math.Cos(shin);
-                    Is(Math.Abs(low) < .016, $"paw {mode} {mood} {leg}: {low:0.000}");
+                    double low = .029 + .176 * legs + a.Joints[0].Py - .029 * Math.Cos(p) - z * Math.Sin(p) - legs * (.076 * Math.Cos(thigh) + .1 * Math.Cos(shin));
+                    Is(Math.Abs(low) < .016, $"paw {legs} {mode} {mood} {leg}: {low:0.000}");
                     Is(Math.Abs(shin) < .02, $"flat paw {mode} {mood} {leg}");
                 }
             }
@@ -101,16 +135,17 @@ static class Program
             double z = leg % 2 == 0 ? .092 : -.088;
             int l = (int)Part.LegFL + leg * 2;
             double thigh = p + a.Joints[l].X * Math.PI / 180, shin = thigh + a.Joints[l + 1].X * Math.PI / 180;
-            low = Math.Min(low, .205 + a.Joints[0].Py - .029 * Math.Cos(p) - z * Math.Sin(p) - .076 * Math.Cos(thigh) - .1 * Math.Cos(shin) - .02 * Math.Abs(Math.Sin(shin)));
+            low = Math.Min(low, .029 + .176 * a.Legs + a.Joints[0].Py - .029 * Math.Cos(p) - z * Math.Sin(p) - a.Legs * (.076 * Math.Cos(thigh) + .1 * Math.Cos(shin) + .02 * Math.Abs(Math.Sin(shin))));
         }
         return low;
     }
 
-    // film out.json fps mode:mood:speed:food:seconds:holding ...   Joint values for tools/anim/film.py.
+    // film out.json fps [legs=Baby] mode:mood:speed:food:seconds:holding ...   Joint values for tools/anim/film.py.
     static void Film(string[] args)
     {
         int fps = int.Parse(args[2]);
         var a = new PetAnimator();
+        if (args[3].StartsWith("legs=")) { a.Legs = Shape.Of(Enum.Parse<Age>(args[3].Substring(5))).Legs; args[3] = null; args = Array.FindAll(args, x => x != null); }
         var s = new StringBuilder("[");
         for (int k = 3; k < args.Length; k++)
         {

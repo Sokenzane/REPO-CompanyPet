@@ -7,12 +7,18 @@ namespace CompanyPet
     internal sealed class PetView
     {
         internal readonly Transform Root;
+        internal readonly Age Age;
+        readonly Shape shape;
         readonly Transform tilt;
         readonly Transform[] parts = new Transform[PetAnimator.Count];
         readonly Vector3[] places = new Vector3[PetAnimator.Count];
         readonly PetAnimator anim = new PetAnimator();
         readonly Material bulb, eyes;
         readonly Light lamp;
+        readonly Transform[] wheels = new Transform[2];
+        readonly Material lens;
+        readonly Light beam;
+        float swell = 1, swellSpeed;
         readonly GameObject tongue;
         GameObject meal;
         static readonly Color[] moods = { new Color(1, .08f, .05f), new Color(1, .42f, .05f), new Color(1, .82f, .2f), new Color(.2f, 1, .32f) };
@@ -25,8 +31,13 @@ namespace CompanyPet
         internal Vector3 Middle => tilt.TransformPoint(new Vector3(0, .24f, .04f));
         internal Vector3 Shown => shown;
 
-        internal PetView()
+        /// <summary>from: the size it had just before, next to its new one. It grows into it.</summary>
+        internal PetView(Age age, float from = 1)
         {
+            Age = age;
+            shape = Shape.Of(age);
+            anim.Legs = shape.Legs;
+            swell = from;
             Root = new GameObject("Company Pet") { hideFlags = HideFlags.DontSave }.transform;
             tilt = Model.Node("Tilt", Root, Vector3.zero);
             var made = Model.Build("pet", tilt);
@@ -34,6 +45,35 @@ namespace CompanyPet
             {
                 parts[i] = made[((Part)i).ToString()];
                 places[i] = parts[i].localPosition;
+            }
+            places[(int)Part.Body] += Vector3.up * .176f * (shape.Legs - 1);
+            parts[(int)Part.Head].localScale = Vector3.one * shape.Head;
+            parts[(int)Part.EarL].localScale = parts[(int)Part.EarR].localScale = Vector3.one * shape.Ears;
+            parts[(int)Part.Tail].localScale = Vector3.one * shape.Tail;
+            for (int i = (int)Part.LegFL; i < parts.Length; i += 2) parts[i].localScale = Vector3.one * shape.Legs;
+            if (age == Age.Baby)
+            {
+                var cart = Wear("BabyWheels", tilt);
+                wheels[0] = cart["WheelL"];
+                wheels[1] = cart["WheelR"];
+                Wear("BabyPatch", parts[(int)Part.Skull]);
+            }
+            if (age == Age.Adult)
+            {
+                Wear("AdultBody", parts[(int)Part.Body]);
+                Wear("AdultHead", parts[(int)Part.Head]);
+                var glass = Wear("AdultSkull", parts[(int)Part.Skull])["AdultLens"];
+                lens = Model.Copy("ages", .8f);
+                lens.EnableKeyword("_EMISSION");
+                glass.GetComponent<Renderer>().sharedMaterial = lens;
+                beam = Model.Node("Beam", glass, new Vector3(0, 0, .03f)).gameObject.AddComponent<Light>();
+                beam.type = LightType.Spot;
+                beam.transform.localRotation = Quaternion.Euler(12, 0, 0);
+                beam.color = new Color(1, .86f, .6f);
+                beam.range = 8;
+                beam.spotAngle = 62;
+                beam.innerSpotAngle = 20;
+                beam.shadows = LightShadows.None;
             }
             tongue = parts[(int)Part.Tongue].gameObject;
             eyes = Model.Copy("pet", .85f);
@@ -47,8 +87,17 @@ namespace CompanyPet
             lamp.shadows = LightShadows.None;
         }
 
+        /// <summary>A piece of tools/blender/ages.py on the part it was modelled for.</summary>
+        static Dictionary<string, Transform> Wear(string piece, Transform on)
+        {
+            var made = Model.Build("ages", on, piece);
+            made[piece].localPosition = Vector3.zero;
+            return made;
+        }
+
         internal void Destroy()
         {
+            if (lens) Object.Destroy(lens);
             Object.Destroy(bulb);
             Object.Destroy(eyes);
             if (Root) Object.Destroy(Root.gameObject);
@@ -68,9 +117,9 @@ namespace CompanyPet
             speed = Mathf.Lerp(speed, now, 1 - Mathf.Exp(-9 * dt));
 
             anim.Mode = s.Mode == Mode.Walk && speed < .12f ? Mode.Idle : s.Mode;
-            anim.Mood = Rules.MoodOf(s.Food);
-            anim.Food = s.Food;
-            anim.Speed = speed;
+            anim.Mood = s.Mood;
+            anim.Food = s.Percent;
+            anim.Speed = speed / shape.Size; // small legs run
             anim.Holding = holding;
             Look(s, dt);
             anim.Step(Mathf.Min(dt, .1f));
@@ -82,7 +131,16 @@ namespace CompanyPet
                 parts[i].localRotation = Quaternion.AngleAxis(j.Y, Vector3.up) * Quaternion.AngleAxis(j.X, Vector3.right) * Quaternion.AngleAxis(j.Z, Vector3.forward);
             }
             if (tongue.activeSelf != anim.Tongue) tongue.SetActive(anim.Tongue);
+            // A birthday: it springs to its new size.
+            swellSpeed += ((1 - swell) * 90 - swellSpeed * 7) * Mathf.Min(dt, .03f);
+            swell = Mathf.Clamp(swell + swellSpeed * Mathf.Min(dt, .03f), .3f, 2);
+            Root.localScale = Vector3.one * (shape.Size * swell);
             Root.SetPositionAndRotation(shown, Quaternion.Euler(0, yaw, 0));
+            if (wheels[0])
+            {
+                float roll = now * dt / (.047f * shape.Size) * Mathf.Rad2Deg;
+                foreach (var w in wheels) w.Rotate(Mathf.Min(roll, 60), 0, 0, Space.Self);
+            }
             tilt.localPosition = new Vector3(0, .125f * anim.RootRoll / 94, 0);
             tilt.localRotation = Quaternion.AngleAxis(anim.RootRoll, Vector3.forward);
 
@@ -91,6 +149,12 @@ namespace CompanyPet
             bulb.SetColor("_EmissionColor", color * (.95f * anim.Glow));
             lamp.color = color;
             lamp.intensity = 1.1f * anim.Glow;
+            if (beam)
+            {
+                float lit = anim.Glow > 0 && !s.Corner ? 1 : 0;
+                beam.intensity = 1.5f * lit;
+                lens.SetColor("_EmissionColor", new Color(1, .8f, .45f) * (.9f * lit));
+            }
 
             Meal(s.Mode == Mode.Eat);
             Steps(s, dt);
@@ -101,7 +165,8 @@ namespace CompanyPet
         {
             if (eating == (meal != null)) return;
             if (!eating) { Object.Destroy(meal); meal = null; return; }
-            var t = Model.Node("Meal", Root, new Vector3(.02f, .062f, .56f));
+            var t = Model.Node("Meal", Root, new Vector3(.02f, .062f / shape.Size, .5f + .06f / shape.Size));
+            t.localScale = Vector3.one / shape.Size;
             t.localRotation = Quaternion.Euler(-90, 0, 0);
             meal = t.gameObject;
             Model.Build("props", t, "Bag");
@@ -133,6 +198,11 @@ namespace CompanyPet
                     }
                 }
             }
+            if (s.InCage && s.Nest.Bed == Bed.Kennel) // its head stays clear of the doorway
+            {
+                turn = Mathf.Clamp(turn, -35, 35);
+                nod = Mathf.Clamp(nod, -22, 15);
+            }
             anim.LookYaw = Mathf.Lerp(anim.LookYaw, turn, 1 - Mathf.Exp(-6 * dt));
             anim.LookPitch = Mathf.Lerp(anim.LookPitch, nod, 1 - Mathf.Exp(-6 * dt));
         }
@@ -140,17 +210,20 @@ namespace CompanyPet
         /// <summary>Paws on the floor, and what it says to itself.</summary>
         void Steps(PetState s, float dt)
         {
-            if ((s.Mode == Mode.Walk || s.Mode == Mode.Flee) && speed > .4f)
+            if ((s.Mode == Mode.Walk || s.Mode == Mode.Flee || s.Mode == Mode.Charge) && speed > .4f)
             {
                 stepAt -= dt * Mathf.Clamp(speed, 1, 4);
-                if (stepAt <= 0) { stepAt = .42f; Sfx.Play(Cue.Step, shown, .5f); }
+                if (stepAt <= 0) { stepAt = .42f; Sfx.Play(Cue.Step, shown, .5f, Sfx.Pitch(Cue.Step, Age)); }
             }
             if (Time.time < talkAt) return;
             bool first = talkAt == 0;
             talkAt = Time.time + (s.Food == 0 ? Random.Range(6f, 11f) : Random.Range(14f, 30f));
             if (first || s.Broken || s.Off) return;
             if (s.Mode == Mode.Idle || s.Mode == Mode.Sit || s.Mode == Mode.Walk)
-                Sfx.Play(anim.Mood >= Mood.Fine ? Cue.Pant : Cue.Whine, shown, .6f);
+            {
+                var cue = anim.Mood >= Mood.Fine ? Cue.Pant : Cue.Whine;
+                Sfx.Play(cue, shown, .6f, Sfx.Pitch(cue, Age));
+            }
         }
     }
 }

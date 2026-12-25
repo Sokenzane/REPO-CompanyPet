@@ -87,7 +87,7 @@ namespace CompanyPet
             item.itemType = SemiFunc.itemType.grenade;
             item.itemSecretShopType = SemiFunc.itemSecretShopType.none;
             item.maxAmount = 12;
-            item.maxAmountInShop = Mathf.Max(ModConfig.KibbleMin.Value, ModConfig.KibbleMax.Value);
+            item.maxAmountInShop = Mathf.Max(ModConfig.KibbleMin.Value, ModConfig.KibbleMax.Value) + Rules.MoreBags(Age.Adult);
             item.maxPurchase = false;
             item.minPlayerCount = 1;
             item.physicalItem = true;
@@ -186,7 +186,9 @@ namespace CompanyPet
             static void Postfix(ShopManager __instance)
             {
                 if (!Kibble || !ModConfig.Enabled.Value || SemiFunc.IsNotMasterClient()) return;
-                int a = ModConfig.KibbleMin.Value, b = ModConfig.KibbleMax.Value, n = Random.Range(Mathf.Min(a, b), Mathf.Max(a, b) + 1);
+                Save.Grow();
+                int a = ModConfig.KibbleMin.Value, b = ModConfig.KibbleMax.Value, more = Save.Get(Save.Owned) == 1 ? Rules.MoreBags(Save.AgeNow) : 0;
+                int n = Random.Range(Mathf.Min(a, b), Mathf.Max(a, b) + 1) + more;
                 __instance.potentialItems.RemoveAll(i => i && i.name == KibbleName);
                 for (int k = 0; k < n; k++) __instance.potentialItems.Add(Kibble);
             }
@@ -208,11 +210,15 @@ namespace CompanyPet
             body = GetComponent<PhysGrabObject>();
         }
 
+        /// <summary>The player holding the bag: a baby follows whoever fed it last.</summary>
+        int Feeder => body && body.playerGrabbing.Count > 0 && body.playerGrabbing[0] && body.playerGrabbing[0].playerAvatar
+            ? SemiFunc.IsMultiplayer() ? body.playerGrabbing[0].playerAvatar.photonView.Owner.ActorNumber : 1 : 0;
+
         void Update()
         {
             if (eaten || !toggle || !toggle.toggleState || !Manager.Host) return;
             var m = Manager.Instance;
-            var note = m && Manager.InPlace && !Manager.InShop ? m.Meal(transform.position, ModConfig.KibbleFood.Value) : Note.Missing;
+            var note = m && Manager.InPlace && !Manager.InShop ? m.Meal(transform.position, ModConfig.KibbleFood.Value, Feeder) : Note.Missing;
             if (note != Note.Fed)
             {
                 toggle.ToggleItem(false);

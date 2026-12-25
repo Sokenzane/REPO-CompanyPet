@@ -2,7 +2,7 @@ using System;
 
 namespace CompanyPet
 {
-    internal enum Mode { Idle, Sit, Walk, Flee, Grab, Dig, Eat, Bite, Hide, Broken, Carried, Off }
+    internal enum Mode { Idle, Sit, Walk, Flee, Grab, Dig, Eat, Bite, Hide, Broken, Carried, Off, Growl, Charge }
 
     internal enum Part
     {
@@ -26,8 +26,10 @@ namespace CompanyPet
         // What the dog is doing, set before each Step.
         internal Mode Mode;
         internal Mood Mood = Mood.Fine;
-        internal float Speed, Food = 70, LookYaw, LookPitch;
+        internal float Speed, Food = 70 /* percent */, LookYaw, LookPitch;
         internal bool Holding;
+        /// <summary>Length of the legs next to the young dog's.</summary>
+        internal float Legs = 1;
 
         // Results that are not joints.
         internal bool Tongue;
@@ -112,6 +114,16 @@ namespace CompanyPet
                     shake = 1;
                     out_ = false;
                     break;
+                case Mode.Growl:
+                    bp = 6; by = -.022f; hp = 5 + 1.5f * Sin(time * 3); hy = LookYaw * .5f; open = 11 + 3 * Sin(time * 38); eyes = 6; tilt = 17; drop = 18; tp = -20; wagSize = 0;
+                    shake = .55f;
+                    out_ = false;
+                    break;
+                case Mode.Charge:
+                    moving = 1.25f;
+                    hp = 2; hy = 0; open = 30; eyes = 14; tilt = 17; drop = 24; tp = -8; wagSize = 0;
+                    out_ = false;
+                    break;
                 case Mode.Off:
                     bp = 2; by = -.054f; hp = 36; hy = 12; hr = 9; open = 1; eyes = -62; tilt = 0; drop = 26; tp = 62; wagSize = 0;
                     out_ = false;
@@ -128,7 +140,7 @@ namespace CompanyPet
             Tongue = out_;
 
             Ease(ref gait, moving, 10, dt);
-            bool gallop = Mode == Mode.Flee;
+            bool gallop = Mode == Mode.Flee || Mode == Mode.Charge;
             float rate = gallop ? 3.3f : Clamp(1.1f + Speed * .85f, 1.1f, 3.4f);
             if (gait > .02f) phase = (phase + dt * rate) % 1;
             float a = phase * Turn;
@@ -137,8 +149,11 @@ namespace CompanyPet
             float rise = gait * (gallop ? .038f : .013f);
             if (starving || hungry) { bob *= .5f; if (Mode != Mode.Sit) by -= (starving ? .022f : .010f) * (1 - .85f * Math.Min(gait, 1)); }
 
-            Ease(ref bodyY, by, 9, dt);
-            Ease(ref bodyPitch, bp, 9, dt);
+            // Short legs have less room to fold and to stretch.
+            float small = Math.Min(1, Legs);
+            bob *= small; pitchBob *= small; rise *= Legs;
+            Ease(ref bodyY, by * small, 9, dt);
+            Ease(ref bodyPitch, bp * small, 9, dt);
             Ease(ref bodyRoll, br, 9, dt);
             Ease(ref headPitch, hp, 11, dt);
             Ease(ref headYaw, hy, 8, dt);
@@ -201,7 +216,7 @@ namespace CompanyPet
             }
             // Height of the hip once the body has moved, then the thigh folds so that the paw stays flat on the floor.
             double tip = pitch / Deg;
-            float hip = Hip + y + (float)(LegZ[i] * -Math.Sin(tip) - .029 * (1 - Math.Cos(tip)) * -1);
+            float hip = Hip + (y + (float)(LegZ[i] * -Math.Sin(tip) - .029 * (1 - Math.Cos(tip)) * -1)) / Legs;
             float bend = (float)Math.Acos(Clamp((hip - Shin) / Thigh, -.2f, 1)) * Deg;
             float world = front ? bend : -bend, foot = 0;
             if (Mode == Mode.Dig && front)
