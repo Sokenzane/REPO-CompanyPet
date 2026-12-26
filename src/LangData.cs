@@ -25,7 +25,7 @@ namespace CompanyPet
         {
             ["1. General|Enabled"] = "Active le chien. Chaque joueur a besoin du mod ; les réglages de l'hôte comptent. Prend effet après un redémarrage du jeu.",
             ["1. General|Volume"] = "Volume des sons du chien sur cet ordinateur.",
-            ["1. General|WhistleKey"] = "Sifflet. Chaque coup donne l'ordre suivant : me suivre, travailler, rentrer au vaisseau.",
+            ["1. General|WhistleKey"] = "Sifflet. Le chien te suit au début de chaque niveau. Chaque coup donne l'ordre suivant : travailler, rentrer au vaisseau, me suivre.",
             ["1. General|PetName"] = "Nom du prochain chien adopté quand tu es l'hôte. Vide : un nom au hasard.",
             ["2. Shop|AdoptPriceK"] = "Prix d'un nouveau chien, en milliers.",
             ["2. Shop|RepairPriceK"] = "Prix d'une réparation quand l'équipe a rapporté la puce mémoire, en milliers.",

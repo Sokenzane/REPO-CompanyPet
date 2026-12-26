@@ -132,6 +132,7 @@ namespace CompanyPet
         /// <summary>The dog's bed: in the truck, or on the shop's floor for the pet corner. Against a wall when possible.</summary>
         internal static bool Find(bool corner, bool anywhere, Nest nest, out Vector3 pos, out float yaw)
         {
+            Doors.Find();
             if (!corner && Back(nest, out pos, out yaw)) return true;
             pos = default;
             yaw = 0;
@@ -215,6 +216,7 @@ namespace CompanyPet
         static bool Fits(Vector3 at, Quaternion turn, Nest nest)
         {
             float w = nest.W, d = nest.D, reach = Mathf.Max(.2f, nest.Step.z - d);
+            if (Doors.Hit(at, turn, new Vector3(w, nest.H / 2, d))) return false;
             if (Physics.CheckBox(at + Vector3.up * (.07f + nest.H / 2), new Vector3(w + .02f, nest.H / 2, d + .03f), turn, Things, Ignore)) return false;
             if (Physics.CheckBox(at + turn * new Vector3(0, .37f, d + .06f + reach / 2), new Vector3(Mathf.Min(w, .34f), .28f, reach / 2), turn, Things, Ignore)) return false;
             foreach (var c in new[] { new Vector3(-w, 0, -d), new Vector3(w, 0, -d), new Vector3(-w, 0, d), new Vector3(w, 0, d), nest.Step })

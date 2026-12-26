@@ -146,7 +146,10 @@ namespace CompanyPet
                 if (!AtHome) Begin(Job.Home);
                 return;
             }
-            if (Works && (TryDig() || TryToy() || TryBite() || TryFetch())) return;
+            if (Works && TryDig()) return;
+            // Hunger obeys no one: a dog that only follows bites too.
+            if (!InShop && !S.Empty && (TryToy() || TryBite())) return;
+            if (Works && TryFetch()) return;
             var near = Heels ? Master(out float d) : Nearest(out d);
             if (S.Order == Order.Follow) decideAt = Time.time + .25f;
             if (near && d > (Heels ? 2.6f : 5.5f) && d < 60) Begin(Job.Follow);

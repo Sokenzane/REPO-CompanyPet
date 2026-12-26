@@ -30,7 +30,7 @@ namespace CompanyPet
             ring = 0;
             var me = PlayerAvatar.instance;
             var cam = Camera.main ? Camera.main.transform : null;
-            if (!me || me.isDisabled || me.deadSet || !cam || Hud.MenuOpen || !SemiFunc.NoTextInputsActive() || (DevMenu.Instance && DevMenu.Instance.IsOpen)) { pressing = false; return; }
+            if (!me || me.isDisabled || me.deadSet || !cam || Hud.MenuOpen || !SemiFunc.NoTextInputsActive() || DevCommand.MenuOpen) { pressing = false; return; }
 
             var keys = Keyboard.current;
             if (S.Works && keys != null && Time.time > whistleAt && keys[KeyChoices.Parse(ModConfig.WhistleKey.Value, Key.H)].wasPressedThisFrame)
@@ -237,6 +237,7 @@ namespace CompanyPet
                 Note.Grown => S.Age == Age.Adult ? Lang.T($"{n} is an adult now: it works far away, carries bigger objects and eats more", $"{n} est adulte : il part loin, porte plus gros et mange plus")
                     : S.Age == Age.Young ? Lang.T($"{n} has grown: it now works on its own", $"{n} a grandi : il travaille maintenant tout seul")
                     : Lang.T($"{n} is a baby", $"{n} est un bébé"),
+                Note.Heel => Lang.T($"{n} stays with you. Press {key} to send it to work", $"{n} reste avec toi. Appuie sur {key} pour l'envoyer travailler"),
                 Note.Ready => Lang.T($"{n} can grow up. The kit is at the back of the truck, if you want to", $"{n} peut grandir. La caisse est au fond du vaisseau, si tu veux"),
                 Note.Fled => Lang.T($"{n} saw a monster and runs away", $"{n} a vu un monstre et s'enfuit"),
                 Note.Broken => Lang.T($"{n} is broken. Bring its memory chip back to the truck", $"{n} est cassé. Rapporte sa puce mémoire au vaisseau"),

@@ -9,7 +9,7 @@ using Random = UnityEngine.Random;
 namespace CompanyPet
 {
     internal enum Ask { Pet, Carry, PutDown, Door, Whistle, Buy, Grow }
-    internal enum Note { None, Recalled, Working, Fled, Broken, Dug, Bit, Adopted, Repaired, NoMoney, ChipSafe, Full, Fed, Refused, Missing, Empty, Off, Lost, Woken, Following, Cowers, Growls, Nipped, Grown, Popped, Ready }
+    internal enum Note { None, Recalled, Working, Fled, Broken, Dug, Bit, Adopted, Repaired, NoMoney, ChipSafe, Full, Fed, Refused, Missing, Empty, Off, Lost, Woken, Following, Cowers, Growls, Nipped, Grown, Popped, Ready, Heel }
 
     /// <summary>Runs on every computer. The host's copy thinks for the dog (Brain.cs), the others draw what they receive.</summary>
     internal sealed partial class Manager : MonoBehaviour, IOnEventCallback
@@ -32,6 +32,8 @@ namespace CompanyPet
         float setAt, syncAt, moveAt, logAt, tellAt, kitAt;
         int hunger;
         bool reminded;
+        /// <summary>Once per game session: how to send the dog to work.</summary>
+        bool told;
         int attempts;
         Vector3 target;
         float targetYaw;
@@ -428,7 +430,7 @@ namespace CompanyPet
             Arrive();
             if (corner && broken) S.Mode = Mode.Broken;
             if (off) S.Mode = Mode.Off;
-            if (off || lost || Ripe || S.Empty && !InShop) tellAt = Time.time + 6;
+            if (off || lost || Ripe || S.Empty && !InShop || !told && !InShop && S.Works) tellAt = Time.time + 6;
             Keep();
             Save.Set(Save.Out, !InShop && S.Works ? 1 : 0);
             dirty = true;
@@ -467,7 +469,7 @@ namespace CompanyPet
             S.Owned = S.Shown = S.DoorOpen = true;
             S.Broken = S.Chip = S.Corner = S.Off = false;
             hunger = S.Left = S.Growth = 0;
-            S.Order = Order.Work;
+            S.Order = Order.Follow;
             S.Owner = Local;
             S.Age = FirstAge;
             S.Food = S.Full;
@@ -488,7 +490,7 @@ namespace CompanyPet
             Release(false);
             prey = null;
             S.InCage = false;
-            S.Order = Order.Work;
+            if (S.Order == Order.Ship) S.Order = Order.Follow;
             S.Pos = at;
             S.Mode = Mode.Idle;
             Begin(Job.Rest);
@@ -581,6 +583,7 @@ namespace CompanyPet
                 else if (S.Off) Tell(Cue.Whine, Note.Off);
                 else if (S.Empty) Tell(Cue.Whine, Note.Empty);
                 else if (S.HasKit) Tell(Cue.Happy, Note.Ready);
+                else if (S.Works && S.Order == Order.Follow && !InShop) { told = true; Tell(Cue.Pant, Note.Heel); }
             }
             if (reminded || InShop || !S.Empty && !S.Off || !RoundDirector.instance.allExtractionPointsCompleted) return;
             reminded = true;

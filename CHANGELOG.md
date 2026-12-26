@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.2 - 2026-12-26
+
+- Sounds no longer seem to play twice. Several of them, the whistle included, were mixed from two takes slightly apart: each is now a single take.
+- The dog is about 25% quieter, and its sounds now follow the game's own sound effects volume. `Volume` still changes them further.
+
+## 1.1.1 - 2026-12-25
+
+- The dog follows you at the start of every level, whatever its age. Whistle once to send it to work.
+- A starving dog bites objects, and a hungry one may bite the bouncy castle, even while it only follows.
+- The shop's pet corner no longer stands where a door swings.
+- With [Sokenzane Mods Dev Menu](https://thunderstore.io/c/repo/p/Sokenzane/Sokenzane_Mods_Dev_Menu/) 1.8.0, the test commands are lines of its **F9** menu. Without it, the mod's own test menu works as before.
+
 ## 1.1.0 - 2026-12-25
 
 - Three ages. A new dog is a baby on training wheels, then a young dog, then an adult with armour, saddlebags and a head lamp. After enough well-fed levels it can grow.
