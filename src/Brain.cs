@@ -920,6 +920,7 @@ namespace CompanyPet
             S.Order = Rules.Next(S.Order);
             S.Owner = actor;
             dirty = true;
+            FromPlayer(actor);
             Tell(Cue.Whistle, S.Order == Order.Ship ? Note.Recalled : S.Order == Order.Work ? Note.Working : Note.Following);
             if (S.InCage && !S.DoorOpen) return;
             if (job == Job.Hide || job == Job.Eat || Scared || job == Job.Growl) return;

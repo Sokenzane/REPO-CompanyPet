@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4 - 2026-12-26
+
+- The whistle now comes from the player who whistles. It used to come from the dog, so you could not hear it when the dog was far away.
+
 ## 1.1.3 - 2026-12-26
 
 - The dog was too quiet in 1.1.2. With the game's volume sliders at their default 75%, it is now just below its loudness in 1.1.1. It still follows the sliders.

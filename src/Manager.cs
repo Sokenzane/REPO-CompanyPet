@@ -248,9 +248,24 @@ namespace CompanyPet
                 PhotonNetwork.RaiseEvent(Code, new object[] { Tag, S.Id, 3, (int)cue, (int)text, 1f }, new RaiseEventOptions { TargetActors = new[] { actor } }, SendOptions.SendReliable);
         }
 
+        /// <summary>The player of the next whistle. Sent on its own, so that players on an older version still hear one.</summary>
+        int whistler;
+
+        void FromPlayer(int actor)
+        {
+            whistler = actor;
+            Send(ReceiverGroup.Others, true, 5, actor);
+        }
+
         void Hear(Cue cue, Note text, float gain)
         {
             var at = S.Shown && view != null ? view.Middle : S.HasCage ? S.CageMiddle : target;
+            if (cue == Cue.Whistle)
+            {
+                var mouth = Eye(Avatar(whistler));
+                if (mouth) at = mouth.position;
+                whistler = 0;
+            }
             Sfx.Play(cue, at, gain, Sfx.Pitch(cue, S.Age));
             if (cue == Cue.Happy) view?.Pet();
             if (cue == Cue.Cash && CurrencyUI.instance) CurrencyUI.instance.FetchCurrency();
@@ -295,6 +310,7 @@ namespace CompanyPet
                     targetYaw = S.Yaw = yaw;
                     S.Mode_ = mode;
                 }
+                else if (op == 5 && d[3] is int actor) whistler = actor;
                 else if (op == 3 && d.Length == 6 && d[3] is int cue && d[4] is int text && d[5] is float gain && cue >= 0 && cue < Sfx.Count)
                     Hear((Cue)cue, (Note)text, gain);
             }
