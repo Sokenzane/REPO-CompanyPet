@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2 - 2026-12-26
+
+- Sounds no longer seem to play twice. Several of them, the whistle included, were mixed from two takes slightly apart: each is now a single take.
+- The dog is about 25% quieter, and its sounds now follow the game's own sound effects volume. `Volume` still changes them further.
+
 ## 1.1.1 - 2026-12-25
 
 - The dog follows you at the start of every level, whatever its age. Whistle once to send it to work.
