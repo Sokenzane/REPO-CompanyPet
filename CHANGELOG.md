@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 - 2026-12-26
+
+- The dog was too quiet in 1.1.2. With the game's volume sliders at their default 75%, it is now just below its loudness in 1.1.1. It still follows the sliders.
+
 ## 1.1.2 - 2026-12-26
 
 - Sounds no longer seem to play twice. Several of them, the whistle included, were mixed from two takes slightly apart: each is now a single take.
